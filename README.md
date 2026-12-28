@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wan-huiyan/agent-review-panel/releases"><img src="https://img.shields.io/github/package-json/v/wan-huiyan/agent-review-panel" alt="Version"/></a>
-  <a href="https://github.com/wan-huiyan/agent-review-panel/actions/workflows/test.yml"><img src="https://github.com/wan-huiyan/agent-review-panel/actions/workflows/test.yml/badge.svg" alt="Tests"/></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/wan-huiyan/agent-review-panel" alt="license"/></a>
+  <a href="https://github.com/goal-works-eng/agent-review-panel/releases"><img src="https://img.shields.io/github/package-json/v/goal-works-eng/agent-review-panel" alt="Version"/></a>
+  <a href="https://github.com/goal-works-eng/agent-review-panel/actions/workflows/test.yml"><img src="https://github.com/goal-works-eng/agent-review-panel/actions/workflows/test.yml/badge.svg" alt="Tests"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/goal-works-eng/agent-review-panel" alt="license"/></a>
   <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude_Code-plugin-orange" alt="Claude Code plugin"/></a>
 </p>
 
@@ -25,7 +25,7 @@
 ## Quick Start
 
 ```bash
-claude plugin marketplace add wan-huiyan/agent-review-panel
+claude plugin marketplace add goal-works-eng/agent-review-panel
 claude plugin install roundtable@agent-review-panel
 ```
 
@@ -35,7 +35,7 @@ Restart your Claude Code session, because skills load at session start. It runs 
 <summary>Already inside a Claude Code session? Use the slash-command form</summary>
 
 ```
-/plugin marketplace add wan-huiyan/agent-review-panel
+/plugin marketplace add goal-works-eng/agent-review-panel
 /plugin install roundtable@agent-review-panel
 ```
 
@@ -387,7 +387,7 @@ The commands are in [Quick Start](#quick-start). Claude Code reads the repo's `.
 **Do NOT clone into `~/.claude/skills/`** — that path shadows marketplace installs.
 
 ```bash
-git clone https://github.com/wan-huiyan/agent-review-panel.git ~/projects/agent-review-panel-dev
+git clone https://github.com/goal-works-eng/agent-review-panel.git ~/projects/agent-review-panel-dev
 claude --plugin-dir ~/projects/agent-review-panel-dev
 ```
 </details>
@@ -406,7 +406,7 @@ mkdir -p .cursor/rules
 
 Manual global install (the folder that holds `SKILL.md` must sit directly under `~/.cursor/skills`):
 ```bash
-git clone --depth 1 https://github.com/wan-huiyan/agent-review-panel.git /tmp/agent-review-panel
+git clone --depth 1 https://github.com/goal-works-eng/agent-review-panel.git /tmp/agent-review-panel
 mkdir -p ~/.cursor/skills && cp -R /tmp/agent-review-panel/skills/agent-review-panel ~/.cursor/skills/agent-review-panel
 ```
 
@@ -440,7 +440,7 @@ The rest is in [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ## Support
 
-Bug reports, questions, and feedback: open a [GitHub issue](https://github.com/wan-huiyan/agent-review-panel/issues). When filing a bug for a failed or weird review, include the content type (code/plan/docs), approximate size, and (if you can) the `review_panel_report.md` and `review_panel_process.md` files — they make repro practical.
+Bug reports, questions, and feedback: open a [GitHub issue](https://github.com/goal-works-eng/agent-review-panel/issues). When filing a bug for a failed or weird review, include the content type (code/plan/docs), approximate size, and (if you can) the `review_panel_report.md` and `review_panel_process.md` files — they make repro practical.
 
 ## Contributing
 
@@ -457,7 +457,7 @@ Open an issue to discuss before submitting large PRs.
 <summary>Dev setup and the 664 tests</summary>
 
 ```bash
-git clone https://github.com/wan-huiyan/agent-review-panel.git ~/projects/agent-review-panel-dev
+git clone https://github.com/goal-works-eng/agent-review-panel.git ~/projects/agent-review-panel-dev
 cd ~/projects/agent-review-panel-dev
 npm test                            # all 664 tests; no packages to install, requires Node ≥18 and Python 3
 bash scripts/release-check.sh       # pre-release doc-drift detector
