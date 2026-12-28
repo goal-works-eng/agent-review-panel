@@ -33,7 +33,7 @@ function parseReport(markdown) {
     verdict: /\*\*Verdict:\*\*\s*(.+?)(?:\s*\||\s*$)/m,
     confidence: /\*\*Confidence:\*\*\s*(High|Medium|Low)/m,
     signals: /\*\*Auto-detected signals:\*\*\s*(.+?)$/m,
-    reviewMode: /\*\*Review mode:\*\*\s*(Precise|Exhaustive|Mixed)(?:\s*\(|$)/m,
+    reviewMode: /\*\*Review mode:\*\*\s*(Precise|Exhaustive|Mixed|Assessment)(?:\s*\(|$)/m,
   };
 
   for (const [key, pattern] of Object.entries(headerPatterns)) {
@@ -234,8 +234,8 @@ describe("Report structure validation", () => {
 
       it(`${file}: has Review mode`, () => {
         assert.ok(
-          ["Precise", "Exhaustive", "Mixed"].includes(report.header.reviewMode),
-          `Review mode must be Precise/Exhaustive/Mixed, got: ${report.header.reviewMode}`
+          ["Precise", "Exhaustive", "Mixed", "Assessment"].includes(report.header.reviewMode),
+          `Review mode must be Precise/Exhaustive/Mixed/Assessment, got: ${report.header.reviewMode}`
         );
       });
     }

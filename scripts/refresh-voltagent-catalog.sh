@@ -37,7 +37,9 @@ fi
 
 SNAPSHOT_DATE="$(date +%F)"
 
-python3 - "$MKT" "$OUT" "$SNAPSHOT_DATE" <<'PY'
+. "$REPO_ROOT/scripts/find-python.sh" || exit 1
+
+"${PYTHON[@]}" - "$MKT" "$OUT" "$SNAPSHOT_DATE" <<'PY'
 import json, os, sys
 mkt, out, snap_date = sys.argv[1], sys.argv[2], sys.argv[3]
 meta = json.load(open(os.path.join(mkt, ".claude-plugin", "marketplace.json")))
@@ -69,7 +71,7 @@ doc = {
     },
     "families": families,
 }
-with open(out, "w") as fh:
+with open(out, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(doc, fh, indent=2)
     fh.write("\n")
 print(f"Wrote {out}")

@@ -8,7 +8,8 @@
  *   - marketplace.json's single entry resolves source to repo root and matches plugin.json
  *   - every "skills/<name>/SKILL.md" has frontmatter with a name
  *   - every "skills/<name>/eval-suite.json" has well-formed top-level fields and unique IDs
- *   - the "marquee" skill that shares its name with the plugin tracks plugin.json version
+ *   - the marquee skill (agent-review-panel) tracks the plugin.json version
+ *   - every test file in the repo is part of `npm test`
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -16,12 +17,12 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Imported here so `npm test` runs it without a change to the script line in package.json.
-import "./existence-workflow.test.mjs";
-import "../benchmarks/planted-faults/benchmark.test.mjs";
-
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
+
+// The skill whose version is the plugin's version. The plugin is called "roundtable", so this
+// cannot be found by comparing names: that comparison was never true and skipped these checks.
+const MARQUEE_SKILL = "agent-review-panel";
 
 // ---------------------------------------------------------------------------
 // Helper: extract YAML frontmatter fields from SKILL.md
@@ -114,6 +115,11 @@ describe("Manifest consistency", () => {
     it("found at least one skill under skills/", () => {
       assert.ok(skills.length > 0, "must discover at least one skill");
     });
+
+    it("found the marquee skill and its eval suite, so its version checks run", () => {
+      const marquee = skills.find((s) => s.dirName === MARQUEE_SKILL);
+      assert.ok(marquee?.evalSuite, `skills/${MARQUEE_SKILL} with an eval-suite.json must exist`);
+    });
   });
 
   for (const skill of skills) {
@@ -133,38 +139,16 @@ describe("Manifest consistency", () => {
           );
         });
 
-        // The "marquee" skill that shares its name with the plugin tracks
-        // plugin.json's major.minor in any H1/footer version reference. Other
-        // skills version independently.
-        const isMarquee = skill.dirName === pluginJson?.name;
-        const semverMatch = pluginJson?.version?.match(/^(\d+)\.(\d+)\.\d+/);
-
-        if (isMarquee && semverMatch) {
-          const [, pluginMajor, pluginMinor] = semverMatch;
-
-          it("H1 header version matches plugin.json major.minor (if H1 carries a version)", () => {
-            const headerMatch = skill.skillMd.match(
-              /^#\s+.+?\sv(\d+)\.(\d+)\b/m
-            );
-            if (!headerMatch) return;
-            const [, headerMajor, headerMinor] = headerMatch;
-            assert.equal(
-              `${headerMajor}.${headerMinor}`,
-              `${pluginMajor}.${pluginMinor}`,
-              `SKILL.md H1 header reads "v${headerMajor}.${headerMinor}" but plugin.json is "${pluginJson.version}" — expected "v${pluginMajor}.${pluginMinor}"`
-            );
+        // Other skills version independently.
+        if (skill.dirName === MARQUEE_SKILL) {
+          it("H1 header carries the plugin.json version", () => {
+            assert.equal(skill.skillMd.match(/^# .+ v(\d+\.\d+\.\d+)$/m)?.[1], pluginJson.version);
           });
 
-          it("HTML footer instruction version matches plugin.json major.minor (if present)", () => {
-            const footerMatch = skill.skillMd.match(
-              /HTML footer should read "[^"]+?\sv(\d+)\.(\d+)/
-            );
-            if (!footerMatch) return;
-            const [, footerMajor, footerMinor] = footerMatch;
+          it("HTML footer instruction carries the plugin.json version", () => {
             assert.equal(
-              `${footerMajor}.${footerMinor}`,
-              `${pluginMajor}.${pluginMinor}`,
-              `SKILL.md HTML footer instruction reads "v${footerMajor}.${footerMinor}" but plugin.json is "${pluginJson.version}" — expected "v${pluginMajor}.${pluginMinor}"`
+              skill.skillMd.match(/HTML footer should read "[^"]+ v(\d+\.\d+\.\d+)"/)?.[1],
+              pluginJson.version
             );
           });
         }
@@ -197,7 +181,7 @@ describe("Manifest consistency", () => {
           });
 
           // Marquee skill's eval-suite tracks plugin.json version
-          if (skill.dirName === pluginJson?.name) {
+          if (skill.dirName === MARQUEE_SKILL) {
             it("marquee skill eval-suite version matches plugin.json version", () => {
               assert.equal(
                 skill.evalSuite.version,
@@ -324,6 +308,16 @@ describe("Manifest consistency", () => {
           packageJson.scripts?.test,
           "package.json must have a test script"
         );
+      });
+
+      it("the test script runs every *.test.mjs file in the repo", () => {
+        const skip = new Set(["node_modules", ".git"]);
+        const walk = (dir) =>
+          readdirSync(resolve(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+            skip.has(e.name) ? [] : e.isDirectory() ? walk(`${dir}${e.name}/`) : [`${dir}${e.name}`]
+          );
+        const listed = packageJson.scripts.test.split(/\s+/).filter((w) => w.endsWith(".test.mjs"));
+        assert.deepEqual(listed.sort(), walk("").filter((f) => f.endsWith(".test.mjs")).sort());
       });
 
       if (packageJson.name === pluginJson?.name && packageJson.version) {

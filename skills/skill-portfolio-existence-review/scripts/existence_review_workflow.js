@@ -3,7 +3,8 @@
 //   - contextBrief: the Phase-1 fact-grounded brief (project descriptions, classifications,
 //     PUBLISHED-vs-local reconciliation, pre-grounded competitor facts, public/private status,
 //     asymmetric-emphasis note). THIS IS LOAD-BEARING — build it before launching (see SKILL.md Phase 1).
-//   - artifacts: the names of the projects under review (used to size the verdict schema).
+//   - artifacts: the names of the projects under review. Every reviewer and the judge must return
+//     one verdict for each of these names, and no other.
 // It refuses to start if either is missing.
 // Agents launched: 8 (5 reviewers, 1 cross-check, 1 web fact-check, 1 judge), 9 if the
 // specialist analyst type is not installed and the analyst is launched again without it.
@@ -26,13 +27,15 @@ export const meta = {
 }
 
 const CONTEXT = args && typeof args.contextBrief === 'string' ? args.contextBrief.trim() : ''
-const ARTIFACTS = args && Array.isArray(args.artifacts) ? args.artifacts.filter((a) => typeof a === 'string' && a.trim()) : []
+const ARTIFACTS = [...new Set((args && Array.isArray(args.artifacts) ? args.artifacts : []).filter((a) => typeof a === 'string').map((a) => a.trim()).filter(Boolean))]
 if (!CONTEXT) throw new Error('No contextBrief passed. Build the Phase-1 grounded brief first; see SKILL.md.')
 if (!ARTIFACTS.length) throw new Error('No artifacts passed. Pass the names of the projects under review.')
 const N = ARTIFACTS.length
 const SPECIALIST = 'voltagent-research:competitive-analyst'
 
 const ENUM = ['KEEP', 'CONSOLIDATE', 'KILL', 'PIVOT']
+// The schema fixes the names and the count, but not that each name is used once.
+const withoutVerdict = (rows) => ARTIFACTS.filter((name) => !(rows || []).some((row) => row.artifact === name))
 const REVIEW_SCHEMA = {
   type: 'object', additionalProperties: false,
   required: ['persona', 'verdicts', 'highest_value_take', 'cross_cutting', 'external_claims'],
@@ -44,7 +47,7 @@ const REVIEW_SCHEMA = {
         type: 'object', additionalProperties: false,
         required: ['artifact', 'verdict', 'confidence', 'rationale', 'steelman_against_self'],
         properties: {
-          artifact: { type: 'string' },
+          artifact: { type: 'string', enum: ARTIFACTS },
           verdict: { type: 'string', enum: ENUM },
           confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
           rationale: { type: 'string', description: 'pinned to EXISTENCE axis (not quality), <=120 words' },
@@ -104,6 +107,10 @@ const slugs = [...PERSONAS.map((p) => p.slug), 'competitive-analyst']
 const weakened = slugs.filter((_, i) => !returned[i]).map((slug) => `Reviewer ${slug} returned nothing.`)
 const reviews = returned.filter(Boolean)
 if (!reviews.length) throw new Error('No reviewer returned a result, so there is nothing to judge.')
+for (const r of reviews) {
+  const missing = withoutVerdict(r.verdicts)
+  if (missing.length) weakened.push(`Reviewer ${r.persona} gave no verdict on: ${missing.join(', ')}.`)
+}
 
 const matrix = reviews.map((r) => ({
   persona: r.persona,
@@ -177,7 +184,7 @@ const JUDGE_SCHEMA = {
         type: 'object', additionalProperties: false,
         required: ['artifact', 'verdict', 'confidence', 'one_line', 'reasoning', 'key_action', 'remediation'],
         properties: {
-          artifact: { type: 'string' }, verdict: { type: 'string', enum: ENUM }, confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+          artifact: { type: 'string', enum: ARTIFACTS }, verdict: { type: 'string', enum: ENUM }, confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
           one_line: { type: 'string' }, reasoning: { type: 'string' }, key_action: { type: 'string' },
           remediation: {
             type: 'object', additionalProperties: false,
@@ -205,5 +212,7 @@ const judge = await agent(
 )
 
 if (!judge) throw new Error('The judge returned nothing, so there is no verdict table.')
+const unjudged = withoutVerdict(judge.per_artifact)
+if (unjudged.length) weakened.push(`The judge gave no verdict on: ${unjudged.join(', ')}.`)
 
 return { weakened, reviews, cross, factcheck, judge, matrix, unverified }

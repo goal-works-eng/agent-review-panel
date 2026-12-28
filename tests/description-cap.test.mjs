@@ -20,10 +20,10 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runPython } from "./helpers/python.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -55,10 +55,8 @@ describe("Description cap", () => {
   });
 
   it("every shipped skill passes the gate", () => {
-    const r = spawnSync("python3", [GATE, resolve(ROOT, "skills"), "--no-color", "--triggers"], {
-      encoding: "utf-8",
-    });
-    assert.equal(r.status, 0, `a description is over the cap:\n${r.stdout}`);
+    const r = runPython([GATE, resolve(ROOT, "skills"), "--no-color", "--triggers"]);
+    assert.equal(r.status, 0, `the description gate did not pass:\n${r.stdout}${r.stderr}`);
   });
 
   for (const name of skillDirs) {

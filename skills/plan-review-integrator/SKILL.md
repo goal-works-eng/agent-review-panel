@@ -1,6 +1,6 @@
 ---
 name: plan-review-integrator
-version: 2.0.2
+version: 2.0.3
 author: wan-huiyan
 description: >
   Integrate structured review panel findings into an implementation plan document.
@@ -274,10 +274,10 @@ the confidence of the evidence behind it.
 |---|---|---|
 | CRITICAL | `[VERIFIED]` / `[CMD_CONFIRMED]` | P0 -- immediate must-fix |
 | CRITICAL | `[CONSENSUS]` | P0 -- must-fix with verification step |
-| CRITICAL | `[SINGLE-SOURCE]` / `[DISPUTED]` | P1 -- flag for human review before acting |
-| HIGH | `[VERIFIED]` | P1 -- must-fix |
+| CRITICAL | `[SINGLE-SOURCE]` / `[DISPUTED]` / `[UNVERIFIED]` | P1 -- flag for human review before acting |
+| HIGH | `[VERIFIED]` / `[CMD_CONFIRMED]` | P1 -- must-fix |
 | HIGH | `[CONSENSUS]` | P1 -- must-fix or bundle |
-| HIGH | `[SINGLE-SOURCE]` / `[DISPUTED]` | P2 -- bundle or defer |
+| HIGH | `[SINGLE-SOURCE]` / `[DISPUTED]` / `[UNVERIFIED]` | P2 -- bundle or defer |
 | MEDIUM/LOW | any | P2 -- bundle, defer, or informational |
 
 A `[VERIFIED]` HIGH finding outranks a `[SINGLE-SOURCE]` CRITICAL finding. When in doubt,
@@ -429,7 +429,10 @@ calibrate actionability scoring.
 
 If `integration_log.jsonl` already exists, read it before Phase 5 to inform actionability
 scoring: findings matching historically-deferred patterns get a -0.1 penalty; findings
-matching historically-applied patterns get a +0.1 bonus.
+matching historically-applied patterns get a +0.1 bonus. Ignore entries with the same `plan` and
+`review_source` as this run, and do not append a line whose `plan`, `review_source`, `finding_id`
+and `disposition` are already logged. Otherwise a second run on the same review would score, and
+log, its own first run.
 
 ---
 
@@ -441,10 +444,21 @@ matching historically-applied patterns get a +0.1 bonus.
 **Compatible with:** `agent-review-panel` v2.0+ (v2.9+ for VoltAgent-enriched findings, v2.16.1+ ships in the same `roundtable` plugin as this skill — one install, `/plugin install roundtable@agent-review-panel`, gives you both)
 
 **Required fields per finding:**
-- Severity tier: `P0` / `P1` / `P2` (maps to CRITICAL / HIGH / MEDIUM-LOW)
-- Epistemic label: one of `[VERIFIED]`, `[CMD_CONFIRMED]`, `[CONSENSUS]`, `[SINGLE-SOURCE]`, `[UNVERIFIED]`, `[DISPUTED]`
+- Severity tier: `P0` / `P1` / `P2` / `P3` (maps to CRITICAL / HIGH / MEDIUM / LOW)
+- Epistemic label: one or more of `[VERIFIED]`, `[CMD_CONFIRMED]`, `[CONSENSUS]`, `[SINGLE-SOURCE]`, `[UNVERIFIED]`, `[DISPUTED]`, or a label from the next table
 - Defect type: `[EXISTING_DEFECT]` or `[PLAN_RISK]`
 - Source attribution: reviewer persona name or "Completeness Audit" or "Judge"
+
+**Other labels the panel emits (v2.0.3), and how to weigh them:**
+
+| Label | Treat as |
+|---|---|
+| `[LIVE-VERIFIED]`, `[WEB-VERIFIED]` | `[VERIFIED]` |
+| `[STATIC-INFERENCE]`, `[STATIC-INFERENCE-CONSENSUS]`, `[WEB-INCONCLUSIVE]` | `[UNVERIFIED]` |
+| `[JUDGE-HALLUCINATED]`, `[WEB-CONTRADICTED]`, `[CMD_CONTRADICTED]` | Contradicted by evidence: never apply it automatically; flag it for human review |
+| `[COMPRESSED]`, `[NO-DEBATE]` | A mark on the whole run, not on the finding: weigh the finding by its other label, and say in the summary that the review ran in a weakened form |
+
+If a finding carries several labels, a contradicted one decides; otherwise use the strongest.
 
 **Required report sections:**
 - `## Action Items` -- tagged findings with severity + epistemic labels

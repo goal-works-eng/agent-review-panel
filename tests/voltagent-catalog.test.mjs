@@ -17,7 +17,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,15 +25,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
 const SNAPSHOT = resolve(ROOT, "skills/agent-review-panel/references/voltagent-catalog.json");
 
-// LIVE files the runtime relies on. Frozen-history files (changelog.md,
-// references/changelog.md, docs/) are intentionally excluded — they preserve
-// historical ids that may since have been renamed upstream.
-const LIVE_FILES = [
-  "skills/agent-review-panel/SKILL.md",
-  "skills/plan-review-integrator/SKILL.md",
-  "skills/agent-review-panel/eval-suite.json",
-  "skills/agent-review-panel/references/prompt-templates.md",
-];
+// LIVE files the runtime relies on: everything a skill ships. A hand-kept list missed the
+// third skill. Frozen history (changelog.md, docs/) is left out: it preserves historical ids
+// that may since have been renamed upstream. Keep in step with scripts/voltagent-catalog-check.sh.
+const LIVE_FILES = readdirSync(resolve(ROOT, "skills"), { recursive: true })
+  .map((f) => `skills/${f.replaceAll("\\", "/")}`)
+  .filter((f) => /\.(md|json|js)$/.test(f) && !/\/(changelog\.md|voltagent-catalog\.json)$/.test(f));
 
 const REF_RE = /voltagent-[a-z-]+:[a-z0-9.][a-z0-9.-]*/g;
 
@@ -89,6 +86,7 @@ describe("VoltAgent mapping drift", () => {
     const refs = collectReferences();
     assert.ok(refs.size >= 50, `only ${refs.size} refs found — files or regex likely misconfigured`);
     assert.ok(refs.has("voltagent-qa-sec:code-reviewer"), "expected core ref not found");
+    assert.ok(refs.has("voltagent-research:competitive-analyst"), "the existence review's ref not found");
   });
 
   it("has no dangling references — every live voltagent id exists in the snapshot", () => {

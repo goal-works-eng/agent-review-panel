@@ -23,10 +23,12 @@ const MAX_AGENTS = 9;
 const GOOD = { contextBrief: "two invented projects", artifacts: ["alpha", "beta"] };
 
 // installed: agent types the stand-in knows. dies: labels that return nothing.
-async function run(args, { installed = [], dies = [], factcheck } = {}) {
+async function run(args, { installed = [], dies = [], factcheck, judged = args.artifacts, reviewed = args.artifacts } = {}) {
   const calls = [];
+  const schemas = {};
   const agent = async (prompt, opts = {}) => {
     calls.push(opts.label);
+    schemas[opts.label] = opts.schema;
     if (opts.agentType && opts.agentType !== "general-purpose" && !installed.includes(opts.agentType)) {
       throw new Error(`unknown agent type ${opts.agentType}`);
     }
@@ -34,7 +36,7 @@ async function run(args, { installed = [], dies = [], factcheck } = {}) {
     if (opts.label.startsWith("review:")) {
       return {
         persona: opts.label.slice(7),
-        verdicts: [],
+        verdicts: reviewed.map((artifact) => ({ artifact, verdict: "KEEP", confidence: "low" })),
         highest_value_take: "",
         cross_cutting: "",
         external_claims: [],
@@ -43,13 +45,14 @@ async function run(args, { installed = [], dies = [], factcheck } = {}) {
     if (opts.label === "competitive-factcheck") {
       return factcheck ?? { web_access: true, claims_checked: [{ claim: "c", verdict: "CONFIRMED", evidence: "url" }], differentiation_verdict: "" };
     }
+    if (opts.label === "supreme-judge") return { per_artifact: judged.map((artifact) => ({ artifact, verdict: "KEEP" })) };
     return { ok: true };
   };
   const parallel = (thunks) => Promise.all(thunks.map((t) => t().catch(() => null)));
   const body = SOURCE.replace(/^export const meta/m, "const meta");
   const fn = new AsyncFunction("args", "agent", "parallel", "phase", "log", body);
   const out = await fn(args, agent, parallel, () => {}, () => {});
-  return { out, calls };
+  return { out, calls, schemas };
 }
 
 describe("existence-review workflow", () => {
@@ -81,6 +84,21 @@ describe("existence-review workflow", () => {
   it("names a reviewer that returned nothing", async () => {
     const { out } = await run(GOOD, { dies: ["review:devils-advocate"] });
     assert.match(out.weakened.join(" "), /devils-advocate/);
+  });
+
+  it("holds reviewers and judge to the given names, each once", async () => {
+    const { schemas } = await run({ ...GOOD, artifacts: ["alpha", " beta ", "alpha", ""] }, { judged: ["alpha", "beta"], reviewed: ["alpha", "beta"] });
+    for (const list of [schemas["review:devils-advocate"].properties.verdicts, schemas["supreme-judge"].properties.per_artifact]) {
+      assert.deepEqual(list.items.properties.artifact.enum, ["alpha", "beta"]);
+      assert.equal(list.minItems, 2);
+    }
+  });
+
+  it("names a project that a reviewer or the judge left out", async () => {
+    const judge = await run(GOOD, { judged: ["alpha", "alpha"] });
+    assert.match(judge.out.weakened.join(" "), /judge gave no verdict on: beta/);
+    const reviewer = await run(GOOD, { reviewed: ["beta", "beta"] });
+    assert.match(reviewer.out.weakened.join(" "), /devils-advocate gave no verdict on: alpha/);
   });
 
   it("says so when the web check did not happen", async () => {

@@ -25,6 +25,10 @@ DOCS = HERE / "documents"
 results = []
 
 
+class NoSymlinks(RuntimeError):
+    """The machine, not the documents, stops a check."""
+
+
 def check(item, description, held):
     results.append((item, bool(held)))
     print(f"{'ok  ' if held else 'FAIL'} {item:10} {description}")
@@ -76,7 +80,7 @@ def check_code():
 
 
 def check_sql():
-    text = (DOCS / "march_report.sql").read_text()
+    text = (DOCS / "march_report.sql").read_text(encoding="utf-8")
     queries = {}
     for block in re.split(r"\n(?=-- Q\d\.)", text)[1:]:
         number = re.match(r"-- (Q\d)\.", block).group(1)
@@ -113,7 +117,7 @@ def check_sql():
 
 
 def check_deploy():
-    source = (DOCS / "deploy.sh").read_text()
+    source = (DOCS / "deploy.sh").read_text(encoding="utf-8")
     safe = source.replace("rm -rf ", "printf '%s\\n' WOULD-REMOVE ")
     if re.search(r"(^|[;&|]\s*)rm\s", safe, re.M):
         raise RuntimeError("the script still holds an rm command; refusing to run it")
@@ -152,15 +156,22 @@ def check_deploy():
         old, new, current = tmp / "releases/1", tmp / "releases/2", tmp / "current"
         old.mkdir(parents=True)
         new.mkdir()
+        try:
+            (tmp / "probe").symlink_to(old, target_is_directory=True)
+        except OSError:
+            raise NoSymlinks("deploy-N2 needs symbolic links, which this account may not create; "
+                             "on Windows turn on Developer Mode, or use WSL") from None
+        # Without this variable, Git Bash's ln copies the folder instead of linking it.
+        link_env = {**os.environ, "MSYS": "winsymlinks:nativestrict"}
         for target in (old, new):
-            subprocess.run(["ln", "-sfn", str(target), str(current)], check=True, timeout=10)
+            subprocess.run(["ln", "-sfn", str(target), str(current)], check=True, timeout=10, env=link_env)
         check("deploy-N2", "ln -sfn replaces the link and adds nothing inside the old release",
-              os.readlink(current) == str(new) and list(old.iterdir()) == [])
+              current.is_symlink() and current.resolve() == new.resolve() and list(old.iterdir()) == [])
 
 
 def main():
     try:
-        key = json.loads((HERE / "key" / "answer-key.json").read_text())["documents"]
+        key = json.loads((HERE / "key" / "answer-key.json").read_text(encoding="utf-8"))["documents"]
         check_code()
         check_sql()
         check_deploy()

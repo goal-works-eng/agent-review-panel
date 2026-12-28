@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -58,10 +59,11 @@ def words(s: str) -> set:
 
 def read_description(spec: str) -> str:
     """Read a SKILL.md description from a path or a `git-ref:path` spec."""
-    if ":" in spec:
-        ref, _, path = spec.partition(":")
-        r = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True, text=True)
-        text = r.stdout if r.returncode == 0 else ""
+    if ":" in spec and not os.path.exists(spec):  # an existing file may hold a drive letter (C:\\...)
+        r = subprocess.run(["git", "show", spec], capture_output=True, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            sys.exit(f"cannot read {spec}: {r.stderr.strip()}")
+        text = r.stdout
     else:
         text = open(spec, encoding="utf-8").read()
     if not text.startswith("---"):

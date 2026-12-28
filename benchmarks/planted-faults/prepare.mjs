@@ -48,6 +48,9 @@ function fail(message) {
   process.exit(2);
 }
 
+/** An absolute path as a permission rule writes it: //path, and //c/path for C:\path on Windows. */
+const rulePath = (p) => (sep === "\\" ? p.replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`).replaceAll("\\", "/") : p);
+
 const quote = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 /** The path a not-yet-created folder will really have, with links in its parents resolved. */
@@ -92,8 +95,8 @@ function main(argv) {
   for (const part of [".claude-plugin", "skills"]) cpSync(join(REPO, part), join(out, "plugin", part), { recursive: true });
   for (const dir of ["config", "raw", "prompts"]) mkdirSync(join(out, dir), { recursive: true });
   // File tools stay inside each run's folder. The deny rules name the two places that matter most.
-  const deny = ["Read(~/.claude/**)", `Read(/${REPO}/**)`];
-  if (process.env.CLAUDE_CONFIG_DIR) deny.push(`Read(/${resolve(process.env.CLAUDE_CONFIG_DIR)}/**)`);
+  const deny = ["Read(~/.claude/**)", `Read(/${rulePath(REPO)}/**)`];
+  if (process.env.CLAUDE_CONFIG_DIR) deny.push(`Read(/${rulePath(resolve(process.env.CLAUDE_CONFIG_DIR))}/**)`);
   writeFileSync(join(out, "config", "settings.json"), JSON.stringify({ permissions: { blockReadsOutsideWorkingDirectories: true, deny } }, null, 2) + "\n");
 
   // Which --plugin-dir each arm gets; an arm not listed here gets none.

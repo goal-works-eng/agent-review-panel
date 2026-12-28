@@ -117,27 +117,25 @@ function diffFingerprints(expected, actual) {
   const missingHeaders = expected.headerFields.filter(
     (h) => !actual.headerFields.includes(h)
   );
+  const extraHeaders = actual.headerFields.filter(
+    (h) => !expected.headerFields.includes(h)
+  );
   if (missingHeaders.length > 0)
     diffs.push(`Missing header fields: ${missingHeaders.join(", ")}`);
+  if (extraHeaders.length > 0)
+    diffs.push(`Extra header fields: ${extraHeaders.join(", ")}`);
 
-  // Compare key metrics
-  if (expected.metrics.reviewerCount !== actual.metrics.reviewerCount)
-    diffs.push(
-      `Reviewer count: expected ${expected.metrics.reviewerCount}, got ${actual.metrics.reviewerCount}`
-    );
-
-  if (expected.metrics.hasScoreTable !== actual.metrics.hasScoreTable)
-    diffs.push(`Score table: expected ${expected.metrics.hasScoreTable}`);
-
-  if (expected.metrics.hasCollapsibleSections !== actual.metrics.hasCollapsibleSections)
-    diffs.push(`Collapsible sections: expected ${expected.metrics.hasCollapsibleSections}`);
-
-  // Compare epistemic label usage
-  const missingLabels = expected.metrics.epistemicLabelsUsed.filter(
-    (l) => !actual.metrics.epistemicLabelsUsed.includes(l)
-  );
-  if (missingLabels.length > 0)
-    diffs.push(`Missing epistemic labels: ${missingLabels.join(", ")}`);
+  // Compare every metric. A hand-picked list let a report lose all its action
+  // items and debate rounds without a single difference being reported.
+  const metricNames = new Set([
+    ...Object.keys(expected.metrics),
+    ...Object.keys(actual.metrics),
+  ]);
+  for (const name of metricNames) {
+    const want = JSON.stringify(expected.metrics[name]);
+    const got = JSON.stringify(actual.metrics[name]);
+    if (want !== got) diffs.push(`${name}: expected ${want}, got ${got}`);
+  }
 
   return diffs;
 }
@@ -201,7 +199,19 @@ describe("Golden-file structural snapshots", () => {
       const expected = { sections: [], headerFields: [], metrics: { reviewerCount: 4, hasScoreTable: true, hasCollapsibleSections: true, epistemicLabelsUsed: [] } };
       const actual = { sections: [], headerFields: [], metrics: { reviewerCount: 3, hasScoreTable: true, hasCollapsibleSections: true, epistemicLabelsUsed: [] } };
       const diffs = diffFingerprints(expected, actual);
-      assert.ok(diffs.some((d) => d.includes("Reviewer count")));
+      assert.ok(diffs.some((d) => d.includes("reviewerCount")));
+    });
+
+    it("detects lost action items, debate rounds and verification sections", () => {
+      const report = readFileSync(resolve(FIXTURES, "sample-report-valid.md"), "utf-8");
+      const gutted = report
+        .replace(/^\d+\.\s+\*\*\[P.*$/gm, "")
+        .replace(/Round \d+ Summary/g, "")
+        .replace(/(Claim|Severity) Verification/gi, "");
+      const diffs = diffFingerprints(extractFingerprint(report), extractFingerprint(gutted)).join("\n");
+      for (const name of ["actionItemCount", "debateRoundCount", "hasClaimVerification", "hasSeverityVerification"]) {
+        assert.ok(diffs.includes(name), `${name} not reported in:\n${diffs}`);
+      }
     });
   });
 
@@ -229,10 +239,9 @@ describe("Golden-file structural snapshots", () => {
           );
         });
       } else {
-        it(`${file}: golden file missing — run UPDATE_GOLDEN=1 to create`, () => {
-          // Auto-create on first run so tests pass out of the box
-          writeFileSync(goldenPath, JSON.stringify(actual, null, 2) + "\n");
-          assert.ok(true, "Golden file created");
+        it(`${file}: has a golden file`, () => {
+          // Creating it here would make an unreviewed snapshot pass.
+          assert.fail(`${goldenPath} is missing. Run npm run test:golden:update, then read and commit it.`);
         });
       }
     }

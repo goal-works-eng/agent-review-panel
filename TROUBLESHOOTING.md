@@ -19,9 +19,10 @@ are. If you start the session from one directory and `cd` elsewhere, files
 land in the original cwd. Only one panel can run per directory at a time —
 concurrent runs in the same directory will overwrite each other.
 
-Output filenames and location are not configurable. To keep multiple reviews,
-rename or move the three `review_panel_*` files (or `cd` to a fresh
-directory) before the next run.
+To keep several reviews, name another folder in your request ("write the
+report to reviews/auth/"), or move the three `review_panel_*` files before the
+next run. Agent files in `state/` are kept: the next run moves them to
+`state/previous_<timestamp>/`.
 
 ## A finding looks wrong or overstated
 
@@ -86,6 +87,13 @@ content, no CDN dependency. (The three CDN libraries are MIT-licensed.)
 
 The test suite uses Node's built-in test runner, which requires **Node ≥ 18**
 (stable from 20). Check with `node --version` and upgrade if needed.
+
+## Some tests are skipped on Windows
+
+Four tests run bash scripts with Unix paths and are skipped on Windows; a fifth
+is skipped unless your account may create symbolic links (turn on Developer
+Mode). Run `npm test` in WSL to run them all. The tests also need Python 3; they
+try `python3`, `python` and `py -3`.
 
 ## Panel hangs partway through Phase 3
 
