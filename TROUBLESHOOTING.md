@@ -62,7 +62,7 @@ Clean reinstall as a fallback:
 ```bash
 claude plugin uninstall roundtable@agent-review-panel
 claude plugin marketplace remove agent-review-panel
-claude plugin marketplace add wan-huiyan/agent-review-panel
+claude plugin marketplace add goal-works-eng/agent-review-panel
 claude plugin install roundtable@agent-review-panel
 ```
 

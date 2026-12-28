@@ -13,7 +13,7 @@ It ships inside the `roundtable` plugin. Ask "which of these repos earn their ke
 `/roundtable:skill-portfolio-existence-review`.
 
 ```bash
-claude plugin marketplace add wan-huiyan/agent-review-panel
+claude plugin marketplace add goal-works-eng/agent-review-panel
 claude plugin install roundtable@agent-review-panel
 ```
 

@@ -482,7 +482,7 @@ This skill expects structured review output as input (requires a file path or in
 Do not use for running review panels or writing plans from scratch.
 If integration fails, gracefully degrade by presenting unmodified findings for manual triage.
 After integration, then use the implementation executor to begin building.
-This plugin is designed to consume output from `agent-review-panel` and ships alongside it in the same `plugin` marketplace bundle (see [`wan-huiyan/agent-review-panel`](https://github.com/wan-huiyan/agent-review-panel)). It works with any structured review output matching the schema above; `agent-review-panel` is the canonical producer. Compatible with review v1.0 output format and above.
+This plugin is designed to consume output from `agent-review-panel` and ships alongside it in the same `plugin` marketplace bundle (see [`goal-works-eng/agent-review-panel`](https://github.com/goal-works-eng/agent-review-panel)). It works with any structured review output matching the schema above; `agent-review-panel` is the canonical producer. Compatible with review v1.0 output format and above.
 
 | Field | Value |
 |-------|-------|

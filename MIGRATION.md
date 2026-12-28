@@ -8,7 +8,7 @@ follow [Quick Start](README.md#quick-start) in the README.**
 ## Current install handle (since v3.0)
 
 ```bash
-claude plugin marketplace add wan-huiyan/agent-review-panel
+claude plugin marketplace add goal-works-eng/agent-review-panel
 claude plugin install roundtable@agent-review-panel
 ```
 
@@ -27,6 +27,18 @@ handle is `roundtable@agent-review-panel`.
 | pre-v3.11 (`skill-portfolio-existence-review` was standalone) | `wan-huiyan-skill-portfolio-existence-review` | `skill-portfolio-existence-review@wan-huiyan-skill-portfolio-existence-review` |
 | **v3.0+** | **`agent-review-panel`** | **`roundtable@agent-review-panel`** |
 
+## Switch from the original repo
+
+If you installed from `wan-huiyan/agent-review-panel`, `claude plugin update` keeps reading that repo:
+both use the marketplace name `agent-review-panel`. Remove it first, then add this one:
+
+```bash
+claude plugin uninstall roundtable@agent-review-panel
+claude plugin marketplace remove agent-review-panel
+claude plugin marketplace add goal-works-eng/agent-review-panel
+claude plugin install roundtable@agent-review-panel
+```
+
 ## Migrate from any pre-v3.0 install
 
 From your terminal:
@@ -39,7 +51,7 @@ claude plugin uninstall plan-review-integrator@wan-huiyan-plan-review-integrator
 claude plugin marketplace remove wan-huiyan-plan-review-integrator
 
 # Install the current bundle (one plugin, all its skills)
-claude plugin marketplace add wan-huiyan/agent-review-panel
+claude plugin marketplace add goal-works-eng/agent-review-panel
 claude plugin install roundtable@agent-review-panel
 ```
 
@@ -50,7 +62,7 @@ REPL form (inside a Claude Code session, replace `claude plugin` with `/plugin`)
 /plugin marketplace remove wan-huiyan-agent-review-panel
 /plugin uninstall plan-review-integrator@wan-huiyan-plan-review-integrator
 /plugin marketplace remove wan-huiyan-plan-review-integrator
-/plugin marketplace add wan-huiyan/agent-review-panel
+/plugin marketplace add goal-works-eng/agent-review-panel
 /plugin install roundtable@agent-review-panel
 ```
 
@@ -79,7 +91,7 @@ If `claude plugin update` or `install` misbehaves, leftover state from older
 marketplace handles may be shadowing the new install. The fastest fix is to
 paste this prompt into any Claude Code session and let Claude do the cleanup:
 
-> Install the `agent-review-panel` plugin from `wan-huiyan/agent-review-panel`.
+> Install the `agent-review-panel` plugin from `goal-works-eng/agent-review-panel`.
 > Before installing:
 > 1. Check `~/.claude/plugins/known_marketplaces.json` for any cached registration
 >    of this repo under an old name (`plugin`, `wan-huiyan-agent-review-panel`) —
@@ -89,7 +101,7 @@ paste this prompt into any Claude Code session and let Claude do the cleanup:
 > 3. Check `~/.claude/skills/` for loose-clone shadows of `agent-review-panel`,
 >    `agent-review-panel-workspace`, `plan-review-integrator`, or `roundtable` —
 >    back up to `*.bak.<timestamp>` then remove.
-> 4. Then run `claude plugin marketplace add wan-huiyan/agent-review-panel` and
+> 4. Then run `claude plugin marketplace add goal-works-eng/agent-review-panel` and
 >    `claude plugin install roundtable@agent-review-panel`.
 > 5. Verify the install by listing
 >    `~/.claude/plugins/cache/agent-review-panel/roundtable/*/skills/` and confirming
@@ -117,7 +129,7 @@ rm -rf "$HOME/.claude/skills/agent-review-panel" \
        "$HOME/.claude/skills/roundtable"
 
 # Fresh install
-claude plugin marketplace add wan-huiyan/agent-review-panel
+claude plugin marketplace add goal-works-eng/agent-review-panel
 claude plugin install roundtable@agent-review-panel
 ```
 
