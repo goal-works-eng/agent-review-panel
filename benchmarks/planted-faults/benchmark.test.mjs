@@ -6,7 +6,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { runPython } from "../../tests/helpers/python.mjs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,8 +46,22 @@ describe("benchmark: key and documents", () => {
     for (const path of seen) assert.doesNotMatch(path.split("/")[1] + "\n" + read(path), HINTS, path);
   });
 
-  it("shows the code, SQL and script faults by running them", () => {
-    const r = spawnSync("python3", ["-I", join(HERE, "check_faults.py")], { encoding: "utf-8", timeout: 60000 });
+  // One of the checks needs a symbolic link. Windows lets an ordinary account create one only in Developer Mode.
+  const noLinks = (() => {
+    if (process.platform !== "win32") return false;
+    const dir = mkdtempSync(join(tmpdir(), "link-"));
+    try {
+      symlinkSync(dir, join(dir, "probe"), "dir");
+      return false;
+    } catch {
+      return "this Windows account cannot create symbolic links (Developer Mode is off)";
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  })();
+
+  it("shows the code, SQL and script faults by running them", { skip: noLinks }, () => {
+    const r = runPython(["-I", join(HERE, "check_faults.py")]);
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 });
@@ -163,7 +178,7 @@ describe("benchmark: prepare.mjs", () => {
     assert.equal(r.status, 2, r.stdout);
   });
 
-  it("gives each run only its own file, keeps the key out, and its commands run in those folders", () => {
+  it("gives each run only its own file, keeps the key out, and limits each arm's tools", () => {
     const parent = realpathSync(mkdtempSync(join(tmpdir(), "rv-")));
     const out = join(parent, "runs");
     // A git variable left over from a hook must not redirect the scratch repositories.
@@ -180,7 +195,10 @@ describe("benchmark: prepare.mjs", () => {
     const { permissions } = JSON.parse(readFileSync(join(out, "config/settings.json"), "utf-8"));
     assert.equal(permissions.blockReadsOutsideWorkingDirectories, true);
     assert.ok(permissions.deny.includes("Read(~/.claude/**)"), permissions.deny.join(" "));
-    assert.ok(permissions.deny.includes(`Read(/${realpathSync(join(HERE, "../.."))}/**)`), permissions.deny.join(" "));
+    const repo = realpathSync(join(HERE, "../.."));
+    // Permission rules use forward slashes; on Windows C:\\x is written //c/x.
+    const repoRule = process.platform === "win32" ? `/${repo[0].toLowerCase()}${repo.slice(2).replaceAll("\\", "/")}` : repo;
+    assert.ok(permissions.deny.includes(`Read(/${repoRule}/**)`), permissions.deny.join(" "));
     assert.deepEqual(readdirSync(join(out, "w/a/code/1")), ["refunds.py"]);
     assert.deepEqual(readdirSync(join(out, "w/b/plan/1")).sort(), [".git", "move-plan.md"]);
     const status = spawnSync("git", ["-C", join(out, "w/b/plan/1"), "status", "--porcelain"], {
@@ -188,6 +206,38 @@ describe("benchmark: prepare.mjs", () => {
       env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))),
     });
     assert.equal(status.stdout, "A  move-plan.md\n");
+
+    // The fetch names the council's own repository and a full commit id, and keeps no copy here.
+    const fetch = readFileSync(join(out, "fetch-council.sh"), "utf-8");
+    assert.match(fetch, /fetch -q --depth 1 'https:\/\/github\.com\/tenfoldmarc\/llm-council-skill\.git' [0-9a-f]{40}\n/);
+    // Running it again puts back a skill file that was edited; commands.sh tells the reader to do just that.
+    assert.match(fetch, /checkout -q -f --detach/);
+    assert.ok(!existsSync(join(HERE, "../../skills/llm-council")));
+
+    const commands = readFileSync(join(out, "commands.sh"), "utf-8").split("\n").filter((l) => l.startsWith("(cd "));
+    const slashes = (s) => s.replaceAll("\\", "/");
+    for (const line of commands.map(slashes)) {
+      assert.equal(line.includes("--plugin-dir"), /\/w\/[cde]\//.test(line), line);
+      // Each arm gets only its own skill: the panel for c and d, the council for e.
+      assert.equal(line.includes(`--plugin-dir '${slashes(join(out, "plugin"))}'`), /\/w\/[cd]\//.test(line), line);
+      assert.equal(line.includes(`--plugin-dir '${slashes(join(out, "council"))}'`), /\/w\/e\//.test(line), line);
+      const allowed = line.match(/--allowedTools '([^']*)'/)[1];
+      assert.doesNotMatch(allowed, /(^|,)(Bash|WebSearch|WebFetch)(,|$)/, line);
+      assert.match(line, /--disallowedTools 'WebSearch,WebFetch/, line);
+      // The one-reviewer arm must not be able to start other agents.
+      assert.equal(/--disallowedTools '[^']*Agent/.test(line), /\/w\/a\//.test(line), line);
+      assert.doesNotMatch(line, /bypassPermissions/, line);
+    }
+    rmSync(parent, { recursive: true, force: true });
+  });
+
+  // commands.sh is a bash script with this machine's paths in it; the stand-ins below need a Unix PATH.
+  const noUnix = process.platform === "win32" && "runs commands.sh with a Unix PATH; use WSL to run it on Windows";
+  it("starts nothing before the council skill is in place, then runs every command in its folder", { skip: noUnix }, () => {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "rv-")));
+    const out = join(parent, "runs");
+    const r = prepare(out);
+    assert.equal(r.status, 0, r.stderr);
 
     const bin = join(parent, "bin");
     mkdirSync(bin);
@@ -201,14 +251,7 @@ describe("benchmark: prepare.mjs", () => {
     assert.match(early.stderr, /fetch-council\.sh/);
     assert.deepEqual(readdirSync(join(out, "raw")), []);
 
-    // The fetch names the council's own repository and a full commit id, and keeps no copy here.
-    const fetch = readFileSync(join(out, "fetch-council.sh"), "utf-8");
-    assert.match(fetch, /fetch -q --depth 1 'https:\/\/github\.com\/tenfoldmarc\/llm-council-skill\.git' [0-9a-f]{40}\n/);
-    const pinned = fetch.match(/[0-9a-f]{40}/)[0];
-    // Running it again puts back a skill file that was edited; commands.sh tells the reader to do just that.
-    assert.match(fetch, /checkout -q -f --detach/);
-    assert.ok(!existsSync(join(HERE, "../../skills/llm-council")));
-
+    const pinned = readFileSync(join(out, "fetch-council.sh"), "utf-8").match(/[0-9a-f]{40}/)[0];
     // Stand in for the fetched skill: a file, and a git that reports the given commit.
     writeFileSync(join(out, "council/skills/llm-council/SKILL.md"), "stand-in");
     const fakeGit = (sha) => {
@@ -225,19 +268,6 @@ describe("benchmark: prepare.mjs", () => {
     const one = JSON.parse(readFileSync(join(out, "raw/code-review.sql.1.json"), "utf-8"));
     assert.equal(one.cwd, join(out, "w/b/sql/1"));
     assert.ok(one.prompt.startsWith("/code-review high"));
-    const commands = readFileSync(join(out, "commands.sh"), "utf-8").split("\n").filter((l) => l.startsWith("(cd "));
-    for (const line of commands) {
-      assert.equal(line.includes("--plugin-dir"), /\/w\/[cde]\//.test(line), line);
-      // Each arm gets only its own skill: the panel for c and d, the council for e.
-      assert.equal(line.includes(`--plugin-dir '${join(out, "plugin")}'`), /\/w\/[cd]\//.test(line), line);
-      assert.equal(line.includes(`--plugin-dir '${join(out, "council")}'`), /\/w\/e\//.test(line), line);
-      const allowed = line.match(/--allowedTools '([^']*)'/)[1];
-      assert.doesNotMatch(allowed, /(^|,)(Bash|WebSearch|WebFetch)(,|$)/, line);
-      assert.match(line, /--disallowedTools 'WebSearch,WebFetch/, line);
-      // The one-reviewer arm must not be able to start other agents.
-      assert.equal(/--disallowedTools '[^']*Agent/.test(line), /\/w\/a\//.test(line), line);
-      assert.doesNotMatch(line, /bypassPermissions/, line);
-    }
     rmSync(parent, { recursive: true, force: true });
   });
 });

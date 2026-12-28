@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.12.2 (2026-12-28) — Checks that did not check, and instructions that disagreed
+
+The debate-in-Workflow recipe and leftover state files could both hide a missing debate; the pre-judge gate required files that budget mode never writes; Phase 9 and 13 results now reach the judge as files; reviewer commands are checked before they run; the document boundary carries a random code; the HTML report escapes every field; Assessment mode has reviewer instructions. See root `CHANGELOG.md`.
+
 ## v3.12.1 (2026-12-24) — Verdict examples anyone can check
 
 The existence review README shows four verdicts that changed after opening a public source. No change to the panel.

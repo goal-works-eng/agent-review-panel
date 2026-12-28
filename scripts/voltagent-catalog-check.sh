@@ -23,6 +23,8 @@
 #   bash scripts/voltagent-catalog-check.sh            # human-readable
 #   bash scripts/voltagent-catalog-check.sh --quiet    # only print on drift
 #
+# Exit 0: no drift. Exit 1: a dangling reference. Exit 2: could not check.
+#
 # To regenerate the snapshot after legitimate upstream changes:
 #   bash scripts/refresh-voltagent-catalog.sh
 
@@ -31,32 +33,38 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 QUIET="${1:-}"
 
-python3 - "$REPO_ROOT" "$QUIET" <<'PY'
+. "$REPO_ROOT/scripts/find-python.sh" || exit 2
+
+"${PYTHON[@]}" - "$REPO_ROOT" "$QUIET" <<'PY'
 import json, os, re, sys
 
 repo, quiet = sys.argv[1], (sys.argv[2] == "--quiet")
 snap_path = os.path.join(repo, "skills/agent-review-panel/references/voltagent-catalog.json")
 
-with open(snap_path) as fh:
-    snap = json.load(fh)
+try:
+    with open(snap_path, encoding="utf-8") as fh:
+        snap = json.load(fh)
+except (OSError, ValueError) as error:
+    print(f"could not check: {error}", file=sys.stderr)
+    sys.exit(2)
 fam = snap["families"]
 real = {f"{ns}:{slug}" for ns, slugs in fam.items() for slug in slugs}
 
 # LIVE files only — frozen history (changelogs, docs/) intentionally excluded.
-live_files = [
-    "skills/agent-review-panel/SKILL.md",
-    "skills/plan-review-integrator/SKILL.md",
-    "skills/agent-review-panel/eval-suite.json",
-    "skills/agent-review-panel/references/prompt-templates.md",
-]
+# Keep in step with LIVE_FILES in tests/voltagent-catalog.test.mjs.
+live_files = sorted(
+    os.path.relpath(os.path.join(folder, name), repo).replace(os.sep, "/")
+    for folder, _, names in os.walk(os.path.join(repo, "skills"))
+    for name in names
+    if name.endswith((".md", ".json", ".js")) and name not in ("changelog.md", "voltagent-catalog.json")
+)
 
 ref_re = re.compile(r"voltagent-[a-z-]+:[a-z0-9.][a-z0-9.\-]*")
 refs = {}  # ref -> set(files)
 for rel in live_files:
     p = os.path.join(repo, rel)
-    if not os.path.exists(p):
-        continue
-    text = open(p, encoding="utf-8").read()
+    with open(p, encoding="utf-8") as fh:
+        text = fh.read()
     for m in ref_re.findall(text):
         refs.setdefault(m, set()).add(rel)
 

@@ -2,6 +2,44 @@
 
 All notable changes to Agent Review Panel.
 
+## [3.12.2] — 2026-12-28 — Checks that did not check, and instructions that disagreed
+
+**Panel**
+- **The debate-in-Workflow recipe could hide a missing debate.** Its first stage, the independent
+  reviews, wrote the `phase_5_round1` files that prove a debate took place, so `[NO-DEBATE]` stayed silent even
+  if the debate stage failed. Reviews now write `phase_3`, the debate writes `phase_5_round1`.
+- **State files from an earlier run counted for the next one**, with the same effect. A new panel first
+  moves them to `state/previous_<timestamp>/`.
+- **The pre-judge gate asked for files that are never written** in budget mode, or when no P0 or P1 was
+  raised, so a correct run would be marked `COMPRESSED RUN`. The gate now lists what each mode needs.
+- **The judge was told to weigh Phase 9 and Phase 13 results that no file held.** Both are now saved
+  (`phase_9_commands.md`, `phase_13_point_<N>.md`) and listed in the judge's prompt.
+- **Reviewer commands** are checked for shell operators, paths outside the project and secret files before
+  they run. A command that merely starts with `grep` is not read-only.
+- **The document boundary carries a random code**, so the reviewed text cannot close it.
+- **HTML report:** every field is escaped, not only code, and `<` is written as `\u003c` in the embedded data; a
+  `<script>` in reviewed code could run on opening the report. All evidence labels are shown, the footer has the real
+  version (it said v2.15), card links use one form (`#issue-AI-1`), printing opens closed sections, and the
+  path to the rendering spec is right.
+- **Assessment mode** now has instructions in the reviewer prompt; before, only `SKILL.md` described it.
+- The codebase state check found no default branch when `origin/HEAD` was unset. It also called every
+  repository a worktree. Banner order and old phase numbers are corrected.
+
+**Other skills**
+- **`plan-review-integrator` 2.0.3** accepts `P3` and every label the panel emits, and never applies a finding that
+  evidence contradicted. A second run on the same review no longer scores itself.
+- **`skill-portfolio-existence-review` 1.3.2:** reviewers and judge must use the given project names, and a
+  project left without a verdict is listed under `weakened`.
+
+**Tests and scripts**
+- `release-check.sh` did not check the README's test count on newer Node versions, and said nothing. It also passed
+  when `npm test` failed or a version line was missing. Each is now a failure.
+- Golden tests compare every metric (a report without any action items used to pass) and no longer create a
+  missing golden file. The version checks for the main skill now run; they compared it with the plugin's name.
+- New `tests/skill-contract.test.mjs`. `npm test` lists every test file, and a test checks that it does.
+- Tests and scripts find Python on Windows. `.gitattributes` keeps LF line endings. CI adds Node 24 and runs
+  with a read-only token.
+
 ## [3.12.1] — 2026-12-24 — Verdict examples anyone can check
 
 - **`skill-portfolio-existence-review` 1.3.1:** its README shows four verdicts that changed once someone opened

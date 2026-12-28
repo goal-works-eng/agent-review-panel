@@ -6,12 +6,15 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20, 22]
+        node-version: [20, 22, 24]
 
     steps:
       - uses: actions/checkout@v4
@@ -28,8 +31,8 @@ jobs:
         run: bash scripts/release-check.sh
 
   # Stable aggregation gate. Branch protection requires THIS check, not the
-  # matrix legs: the legs are named "test (20)" / "test (22)", so changing the
-  # matrix (drop 20, add 24) would orphan a required context and deadlock every
+  # matrix legs: the legs are named "test (20)" / "test (22)" and so on, so changing the
+  # matrix (drop 20, add 26) would orphan a required context and deadlock every
   # merge. `if: always()` plus an explicit result check makes this job FAIL
   # rather than skip when a leg fails — a skipped required check also deadlocks.
   test-gate:

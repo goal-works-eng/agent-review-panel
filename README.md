@@ -57,11 +57,12 @@ Then ask for a review in your own words, or use the command:
 
 With no arguments, the command introduces itself and asks what to review. If you get `unknown command`, see [Troubleshooting](TROUBLESHOOTING.md#after-install-roundtableagent-review-panel-is-not-recognized).
 
-**What you get:** three files, written to your current working directory.
+**What you get:** three files and a `state/` folder, written to your current working directory.
 
 - `review_panel_report.md`: executive summary, consensus, disagreements with the judge's rulings, action items
 - `review_panel_process.md`: every reviewer's output, word for word
 - `review_panel_report.html`: an interactive dashboard with expandable issue cards, charts and a panel gallery
+- `state/`: what each agent wrote, one file each. It quotes your work, so do not commit it by accident
 
 The same install brings [two more skills](#bundled-skills): one works the findings into your plan, the other asks whether each of your projects should exist.
 
@@ -227,7 +228,7 @@ So start a panel in a **fresh session**: that run began with 270k tokens of earl
 - **Token cost.** A panel costs more than a single reviewer; the figures are under [Cost & Performance](#cost--performance).
 - **Temporal reasoning.** Despite explicit checks, temporal scope verification (e.g., "excludes Christmas" with multi-year data) remains the hardest class of bug for panels to catch reliably.
 - **Privacy & network.** Reviewed content is subject to Claude Code's data-handling policy. The plugin itself sends no telemetry and writes its files only on your machine. But **every full run may search the web** when a serious finding rests on an outside fact, such as a product limit or a law (Phase 11), and `deep` searches more. There is no switch for the first; if you review private work, say in your request that nothing may be looked up, but that is only an instruction: no program blocks the search. The HTML report loads its styling and charts from public CDNs when you open it.
-- **Output location.** All files are written to your Claude Code session's current working directory and overwrite any prior `review_panel_*` files there. Run one panel at a time per directory.
+- **Output location.** All files are written to your Claude Code session's current working directory and overwrite any prior `review_panel_*` files there. Agent files from an earlier run are moved to `state/previous_<timestamp>/`. Run one panel at a time per directory.
 
 <img src="docs/readme/gavel.svg" width="100%" alt=""/>
 
@@ -321,7 +322,7 @@ The checks and safeguards behind the phases, for when you want to know what a ru
 <details>
 <summary>What is on an issue card in the HTML report</summary>
 
-Ten sections that open one by one: 📖 Narrative, 📄 Code Evidence, 👥 Raised by, 🔍 Verification Trail, 💬 Debate, ⚖️ Judge Ruling, 🛠️ Fix Recommendation, 🔗 Cross-references, 🏷️ Epistemic Tags, 📊 Prior Runs. You can link to a card (`report.html#issue-A1`), move around with the keyboard, filter by severity or label, and print it.
+Ten sections that open one by one: 📖 Narrative, 📄 Code Evidence, 👥 Raised by, 🔍 Verification Trail, 💬 Debate, ⚖️ Judge Ruling, 🛠️ Fix Recommendation, 🔗 Cross-references, 🏷️ Epistemic Tags, 📊 Prior Runs. You can link to a card (`review_panel_report.html#issue-AI-1`), move around with the keyboard, filter by severity or label, and print it.
 </details>
 
 ## Reviews with VoltAgent specialists
@@ -453,25 +454,26 @@ Open an issue to discuss before submitting large PRs.
 
 <a id="tests"></a>
 <details>
-<summary>Dev setup and the 633 tests</summary>
+<summary>Dev setup and the 664 tests</summary>
 
 ```bash
 git clone https://github.com/wan-huiyan/agent-review-panel.git ~/projects/agent-review-panel-dev
 cd ~/projects/agent-review-panel-dev
-npm test                            # all 633 tests; no dependencies, requires Node ≥18
+npm test                            # all 664 tests; no packages to install, requires Node ≥18 and Python 3
 bash scripts/release-check.sh       # pre-release doc-drift detector
 ```
 
 ```bash
 npm run test:triggers       # trigger classification
-npm run test:manifest       # manifest consistency + phase/opus enforcement
+npm run test:manifest       # manifests, versions, and that npm test runs every test file
+npm run test:contract       # SKILL.md and the prompt templates agree with each other
 npm run test:eval-suite     # eval suite integrity
 npm run test:report         # report structure validation
 npm run test:behavioral     # behavioral assertion framework
 npm run test:golden         # golden-file structural snapshots
 ```
 
-The authoritative skill is `skills/agent-review-panel/SKILL.md`. Phase count, the explicit Opus model on every launch, the ten HTML-card sections and the marketplace-name callout above are enforced by `tests/manifest-consistency.test.mjs` and `scripts/release-check.sh`; both must stay green.
+The authoritative skill is `skills/agent-review-panel/SKILL.md`. Its text and the prompt templates must agree on phases, state files, labels and the ten HTML-card sections; `tests/skill-contract.test.mjs` checks that. Versions and the marketplace-name callout above are checked by `tests/manifest-consistency.test.mjs` and `scripts/release-check.sh`. All must stay green.
 </details>
 
 ## Uninstalling

@@ -1,0 +1,4 @@
+# The scripts are run by bash and the tests match on "\n", so a CRLF checkout breaks both.
+* text=auto eol=lf
+*.gif binary
+*.png binary

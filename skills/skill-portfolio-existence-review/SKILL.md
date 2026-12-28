@@ -18,8 +18,8 @@ description: >
   skill's quality (schliff); syncing installed skills (skill-sync); building a skill
   (skill-creator); reviewing what a plan, diff or document says (agent-review-panel).
 author: wan-huiyan
-version: 1.3.1
-date: 2026-12-24
+version: 1.3.2
+date: 2026-12-28
 last_verified: 2026-06-01
 ---
 

@@ -300,6 +300,7 @@ Techniques evaluated and rejected for our use case.
 | v3.11.0 | 2026-12-23 | **Existence review joins the plugin** — `skill-portfolio-existence-review` moved in as a third skill (any set of projects, at most 9 agents). `plan-review-integrator` 2.0.2 install line fixed. `benchmarks/planted-faults/` prepared to compare one reviewer, built-in `/code-review`, and the panel without and with debate; **not run**. |
 | v3.12.0 | 2026-12-24 | **Skill placement joins the existence review** — `skill-portfolio-existence-review` 1.3.0 also says which repo a skill should live in, from a reference file read only when asked. `benchmarks/planted-faults/` gets a fifth arm, the public llm-council skill at a pinned commit; **not run**. README title and Cursor install fixed. |
 | v3.12.1 | 2026-12-24 | **Verdict examples anyone can check** — four verdicts in the existence review README, each with a public source |
+| v3.12.2 | 2026-12-28 | **Checks that did not check** — a missing debate, stale state files and a skipped test count could all go unreported; budget runs could be marked compressed by mistake; the HTML report did not escape every field. New `tests/skill-contract.test.mjs` |
 
 ---
 
